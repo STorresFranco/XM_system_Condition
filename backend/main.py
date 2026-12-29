@@ -37,8 +37,8 @@ def database_error(request, exc):
 
 @app.get("/api/v1/health")
 def health():
-    """The application is running (does not touch the database)."""
-    return {"status": "ok"}
+    """Server health check. Returns 200 if the server is running."""
+    return {"status": "Server is alive!!!"}
 
 
 @app.get("/api/v1/status")
