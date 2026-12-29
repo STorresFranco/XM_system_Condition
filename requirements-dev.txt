@@ -1,0 +1,4 @@
+# Everything needed to run the API, the ingestion scripts and the tests locally
+-r backend/requirements.txt
+-r ingestion/requirements.txt
+httpx

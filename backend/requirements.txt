@@ -1,0 +1,5 @@
+# API only (this folder). Ingestion has its own file: ingestion/requirements.txt
+fastapi>=0.115,<1
+uvicorn>=0.30
+psycopg[binary]>=3.2,<4
+python-dotenv>=1.0
