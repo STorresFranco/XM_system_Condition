@@ -55,4 +55,4 @@ Datasets: `demand`, `inflow_system`, `inflow_region`, `volume_system`, `volume_r
 
 Monthly records are dated on the 1st. `is_complete: false` marks a partial month: do not present it as a full one.
 
-The API has no authentication yet. Add access control before deploying it.
+`/status` and `/data` require the header `X-API-Key`, checked against the `API_KEY` environment variable. Without `API_KEY` set, they return 503. `/health` is open.

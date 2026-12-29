@@ -1,4 +1,5 @@
 """API tests with a fake connection: no PostgreSQL needed."""
+import os
 import sys
 import unittest
 from datetime import date
@@ -15,11 +16,12 @@ import main
 class ApiTests(unittest.TestCase):
     def setUp(self):
         main.app.dependency_overrides[main.get_connection] = lambda: None
+        main.app.dependency_overrides[main.require_api_key] = lambda: None
         self.addCleanup(main.app.dependency_overrides.clear)
         self.client = TestClient(main.app)
 
     def test_health(self):
-        self.assertEqual(self.client.get("/api/v1/health").json(), {"status": "ok"})
+        self.assertEqual(self.client.get("/api/v1/health").json(), {"status": "Server is alive!!!"})
 
     def test_data_has_all_datasets_and_whole_first_month(self):
         with patch.object(main, "fetch_rows", return_value=[{"date": date(2026, 11, 1)}]) as fetch:
@@ -29,6 +31,17 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(set(body["monthly"]), set(main.DATASETS))
         fetch.assert_any_call(None, "demand", "daily", date(2026, 11, 15), date(2026, 12, 10))
         fetch.assert_any_call(None, "demand", "monthly", date(2026, 11, 1), date(2026, 12, 10))
+
+    def test_api_key_is_required(self):
+        del main.app.dependency_overrides[main.require_api_key]
+        with patch.object(main, "fetch_rows", return_value=[]), patch.object(main, "fetch_status", return_value=[]):
+            for url in ("/api/v1/status", "/api/v1/data?dataset=spot"):
+                with patch.dict(os.environ, {"API_KEY": "test-key"}):
+                    self.assertEqual(self.client.get(url).status_code, 401)
+                    self.assertEqual(self.client.get(url, headers={"X-API-Key": "wrong"}).status_code, 401)
+                    self.assertEqual(self.client.get(url, headers={"X-API-Key": "test-key"}).status_code, 200)
+                with patch.dict(os.environ, {"API_KEY": ""}):
+                    self.assertEqual(self.client.get(url).status_code, 503)
 
     def test_dataset_filter(self):
         with patch.object(main, "fetch_rows", return_value=[]):

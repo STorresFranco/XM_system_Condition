@@ -4,6 +4,8 @@ Run from the repo root:  python -m uvicorn main:app --app-dir backend --reload
 Interactive docs:        http://127.0.0.1:8000/docs
 """
 import logging
+import os
+import secrets
 from datetime import date, datetime, timedelta, timezone
 from enum import Enum
 from typing import Annotated
@@ -12,6 +14,7 @@ import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.security import APIKeyHeader
 
 from database import get_connection
 from queries import DATASETS, fetch_rows, fetch_status
@@ -23,6 +26,18 @@ UNITS = {"energy": "GWh", "price": "COP/kWh", "ratio": "fraction (1.0 = 100%)"}
 
 DatasetName = Enum("DatasetName", {name: name for name in DATASETS}, type=str)
 Connection = Annotated[psycopg.Connection, Depends(get_connection)]
+
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+
+def require_api_key(key: Annotated[str | None, Depends(api_key_header)]):
+    """Reject the request unless it carries the secret key."""
+    expected = os.getenv("API_KEY")
+    if not expected:
+        raise HTTPException(503, "API key is not configured")
+    if not key or not secrets.compare_digest(key.encode(), expected.encode()):
+        raise HTTPException(401, "Invalid or missing API key")
+
 
 app = FastAPI(title="XM System Condition API", version="1.0.0")
 app.add_middleware(GZipMiddleware, minimum_size=1000)
@@ -41,13 +56,13 @@ def health():
     return {"status": "Server is alive!!!"}
 
 
-@app.get("/api/v1/status")
+@app.get("/api/v1/status", dependencies=[Depends(require_api_key)])
 def status(conn: Connection):
     """Data freshness and latest updater result per dataset."""
     return {"datasets": fetch_status(conn)}
 
 
-@app.get("/api/v1/data")
+@app.get("/api/v1/data", dependencies=[Depends(require_api_key)])
 def data(
     conn: Connection,
     start: Annotated[date | None, Query(description=f"Default: {DEFAULT_DAYS} days before end")] = None,
