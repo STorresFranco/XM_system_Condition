@@ -87,13 +87,15 @@ class BackfillTests(unittest.TestCase):
             client = FakeXM()
             reader = XMReader(root / "raw_cache", refresh=False, attempts=1, delay=0, client=client)
             manifest = run(reader, date(2026, 7, 15), date(2026, 9, 17), chunk_days=30, output_dir=root)
-            self.assertEqual(len(manifest["tables"]), 20)
+            self.assertEqual(len(manifest["tables"]), 22)
             self.assertEqual(len(client.requests), 12 * 3 + 2)
             # Business calculations: 24 hours each 1 million kWh -> 24 GWh per day.
             demand = pd.read_csv(root / "csv/demand_daily.csv")
             self.assertEqual(demand["demand_gwh"].iloc[0], 24.0)
             inflow = pd.read_csv(root / "csv/inflow_system_daily.csv")
             self.assertEqual(inflow["inflow_ratio"].iloc[0], 0.5)
+            rivers = pd.read_csv(root / "csv/inflow_relevant_daily.csv")
+            self.assertEqual(set(rivers["river"]), {"GUAVIO", "EL QUIMBO"})  # Parts missing: no TOTAL GUAVIO.
             vol = pd.read_csv(root / "csv/volume_system_daily.csv")
             self.assertEqual(vol["partial_volume_gwh"].iloc[0], 10.)
             self.assertEqual(vol["partial_capacity_gwh"].iloc[0], 20.)

@@ -73,6 +73,26 @@ CREATE TABLE IF NOT EXISTS inflow_region_monthly (
     PRIMARY KEY (date, region)
 );
 
+CREATE TABLE IF NOT EXISTS inflow_relevant_daily (
+    date DATE NOT NULL,
+    river TEXT NOT NULL,
+    inflow_gwh DOUBLE PRECISION,
+    historical_mean_gwh DOUBLE PRECISION,
+    inflow_ratio DOUBLE PRECISION,
+    PRIMARY KEY (date, river)
+);
+
+CREATE TABLE IF NOT EXISTS inflow_relevant_monthly (
+    date DATE NOT NULL,
+    river TEXT NOT NULL,
+    inflow_gwh DOUBLE PRECISION,
+    historical_mean_gwh DOUBLE PRECISION,
+    inflow_ratio DOUBLE PRECISION,
+    observation_days INTEGER,
+    is_complete BOOLEAN,
+    PRIMARY KEY (date, river)
+);
+
 CREATE TABLE IF NOT EXISTS volume_system_daily (
     date DATE NOT NULL,
     system_ratio DOUBLE PRECISION,

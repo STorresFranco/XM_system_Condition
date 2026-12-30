@@ -50,6 +50,11 @@ RIVER_TO_REGION = {river: region for region, rivers in RIVER_GROUPS.items() for 
 assert len(RIVER_TO_REGION) == sum(map(len, RIVER_GROUPS.values()))
 
 RELEVANT_RESERVOIRS = {"EL QUIMBO", "GUAVIO", "PENOL", "ESMERALDA", "TOPOCORO"}
+# Names exactly as XM writes them, including the final dot in "BOGOTA N.R.".
+RELEVANT_RIVERS = {"GUAVIO", "DESV. BATATAS", "DESV. CHIVOR", "EL QUIMBO",
+                   "BOGOTA N.R.", "BATA", "NARE CP", "ITUANGO"}
+# Calculated rivers, stored next to their parts: never add up all rivers of a date.
+RIVER_TOTALS = {"TOTAL GUAVIO": {"GUAVIO", "DESV. BATATAS", "DESV. CHIVOR"}}
 EXCLUDED_PARTIAL_RESERVOIR_CODES = {"AGREGADO", "MUNA", "TRONERAS"}
 RELEVANT_COMPANY_CODE = "ENDG"
 RELEVANT_EXTRA_RESOURCE_NAMES = {"CHIVOR", "SOGAMOSO", "GUATAPE", "ITUANGO"}
@@ -82,6 +87,8 @@ SCHEMAS = {
     "inflow_system_monthly": (["date", "inflow_gwh", "historical_mean_gwh", "inflow_ratio", "reported_ratio", "observation_days", "is_complete"], ["date"]),
     "inflow_region_daily": (["date", "region", "inflow_gwh", "historical_mean_gwh", "inflow_ratio"], ["date", "region"]),
     "inflow_region_monthly": (["date", "region", "inflow_gwh", "historical_mean_gwh", "inflow_ratio", "observation_days", "is_complete"], ["date", "region"]),
+    "inflow_relevant_daily": (["date", "river", "inflow_gwh", "historical_mean_gwh", "inflow_ratio"], ["date", "river"]),
+    "inflow_relevant_monthly": (["date", "river", "inflow_gwh", "historical_mean_gwh", "inflow_ratio", "observation_days", "is_complete"], ["date", "river"]),
     "volume_system_daily": (["date", "system_ratio", "partial_volume_gwh", "partial_capacity_gwh", "partial_ratio"], ["date"]),
     "volume_system_monthly": (["date", "as_of_date", "system_ratio", "partial_volume_gwh", "partial_capacity_gwh", "partial_ratio", "observation_days", "is_complete"], ["date"]),
     "volume_relevant_daily": (["date", "reservoir", "reservoir_code", "volume_ratio", "volume_gwh", "capacity_gwh"], ["date", "reservoir"]),
@@ -98,9 +105,9 @@ SCHEMAS = {
 CATALOG_TABLES = ["catalog_resources", "catalog_reservoirs"]
 DAILY_TABLES = [n for n in SCHEMAS if n.endswith("_daily")]
 MONTHLY_TABLES = [n for n in SCHEMAS if n.endswith("_monthly")]
-assert len(DAILY_TABLES) == len(MONTHLY_TABLES) == 9
+assert len(DAILY_TABLES) == len(MONTHLY_TABLES) == 10
 
-TEXT_FIELDS = {"region", "reservoir", "reservoir_code", "resource_code", "resource_name",
+TEXT_FIELDS = {"region", "river", "reservoir", "reservoir_code", "resource_code", "resource_name",
                "technology", "energy_source", "company_code", "resource_type"}
 DATE_FIELDS = {"date", "as_of_date"}
 INT_FIELDS = {"hours_observed", "observation_days"}
@@ -414,6 +421,7 @@ def build_daily(raw: dict[tuple[str, str], pd.DataFrame], cats: dict[str, pd.Dat
         on=["date", "region"], validate="one_to_one")
     inflow_region["inflow_ratio"] = ratio(inflow_region["inflow_gwh"], inflow_region["historical_mean_gwh"])
     output["inflow_region_daily"] = inflow_region
+    output["inflow_relevant_daily"] = relevant_inflows(raw[("AporEner", "Rio")], raw[("AporEnerMediHist", "Rio")])
 
     # 3. RESERVOIR VOLUMES: preserve actual stored energy and useful capacity.
     system_ratio = xm_values(raw[("PorcVoluUtilDiar", "Sistema")]).rename(
@@ -484,6 +492,38 @@ def build_daily(raw: dict[tuple[str, str], pd.DataFrame], cats: dict[str, pd.Dat
     return output
 
 
+def relevant_inflows(actual: pd.DataFrame, mean: pd.DataFrame) -> pd.DataFrame:
+    """Daily inflow of each relevant river, plus the calculated RIVER_TOTALS.
+
+    XM omits rivers with zero inflow instead of reporting 0: its system total
+    equals the sum of the rivers it does list. So a river missing on a date XM
+    has published, but present in the historical means, is stored as 0.
+    """
+    measures = ["inflow_gwh", "historical_mean_gwh"]
+
+    def per_river(source: pd.DataFrame, measure: str) -> pd.DataFrame:
+        rivers = xm_values(source, ["Name"], gwh=True).rename(
+            columns={"Date": "date", "Name": "river", "Value": measure})
+        missing = RELEVANT_RIVERS - set(rivers["river"])
+        if missing:
+            LOG.warning("XM reported no %s for these relevant rivers: %s", measure, sorted(missing))
+        return rivers.loc[rivers["river"].isin(RELEVANT_RIVERS), ["date", "river", measure]]
+
+    result = per_river(mean, measures[1]).merge(
+        per_river(actual, measures[0]), on=["date", "river"], how="left", validate="one_to_one", indicator="source")
+    result.loc[result["source"].eq("left_only"), "inflow_gwh"] = 0.0
+    result = result.loc[result["date"].isin(actual["Date"])].drop(columns="source")
+    totals = []
+    for name, parts in RIVER_TOTALS.items():
+        rows = result.loc[result["river"].isin(parts)].dropna(subset=measures)
+        # A day missing any part gets no total: a partial sum would look like a real drop.
+        rows = rows.loc[rows.groupby("date")["river"].transform("size").eq(len(parts))]
+        totals.append(rows.groupby("date", as_index=False)[measures].sum().assign(river=name))
+    result = pd.concat([result, *(t for t in totals if not t.empty)], ignore_index=True)
+    result["inflow_ratio"] = ratio(result["inflow_gwh"], result["historical_mean_gwh"])
+    return result
+
+
 def build_monthly(daily: dict[str, pd.DataFrame], start: date, end: date) -> dict[str, pd.DataFrame]:
     output: dict[str, pd.DataFrame] = {}
 
@@ -493,9 +533,9 @@ def build_monthly(daily: dict[str, pd.DataFrame], start: date, end: date) -> dic
                   .dt.to_period("M").dt.to_timestamp().unique())
     output["demand_monthly"].loc[output["demand_monthly"]["date"].isin(bad_demand), "is_complete"] = False
 
-    for kind in ("system", "region"):
+    for kind in ("system", "region", "relevant"):
         table = f"inflow_{kind}_daily"
-        groups = ["region"] if kind == "region" else []
+        groups = ["region"] if kind == "region" else ["river"] if kind == "relevant" else []
         frame = monthly_sum(daily[table], groups, ["inflow_gwh", "historical_mean_gwh"], start, end)
         frame["inflow_ratio"] = ratio(frame["inflow_gwh"], frame["historical_mean_gwh"])
         if kind == "system":

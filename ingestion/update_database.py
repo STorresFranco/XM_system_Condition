@@ -35,7 +35,7 @@ from backfill_xm import (
     RELEVANT_COMPANY_CODE, RELEVANT_EXTRA_RESOURCE_NAMES,
     RELEVANT_EXCLUDED_RESOURCE_NAMES, SimpleXMClient, build_catalogs,
     coverage, fetch_window_dates, fix_date_column, month_start, monthly_latest,
-    monthly_sum, ratio, xm_hours, xm_values,
+    monthly_sum, ratio, relevant_inflows, xm_hours, xm_values,
 )
 
 LOG = logging.getLogger("xm_update")
@@ -54,6 +54,7 @@ DATASETS = {
     "demand_daily": [("DemaReal", "Sistema")],
     "inflow_system_daily": [("AporEner", "Sistema"), ("AporEnerMediHist", "Sistema"), ("PorcApor", "Sistema")],
     "inflow_region_daily": [("AporEner", "Rio"), ("AporEnerMediHist", "Rio")],
+    "inflow_relevant_daily": [("AporEner", "Rio"), ("AporEnerMediHist", "Rio")],
     "volume_system_daily": [("PorcVoluUtilDiar", "Sistema"), ("VoluUtilDiarEner", "Embalse"), ("CapaUtilDiarEner", "Embalse")],
     "volume_relevant_daily": [("PorcVoluUtilDiar", "Embalse"), ("VoluUtilDiarEner", "Embalse"), ("CapaUtilDiarEner", "Embalse")],
     "volume_region_daily": [("VoluUtilDiarEner", "Embalse"), ("CapaUtilDiarEner", "Embalse")],
@@ -156,6 +157,9 @@ def transform_daily(table, raw, catalogs):
         result["inflow_ratio"] = ratio(result["inflow_gwh"], result["historical_mean_gwh"])
         return result
 
+    if table == "inflow_relevant_daily":
+        return relevant_inflows(raw[("AporEner", "Rio")], raw[("AporEnerMediHist", "Rio")])
+
     if table.startswith("volume_"):
         reservoir_catalog = catalogs["catalog_reservoirs"]
         useful = xm_values(raw[("VoluUtilDiarEner", "Embalse")], ["Name"], gwh=True).rename(
@@ -216,6 +220,7 @@ def transform_monthly(daily_table, daily, last_day):
     first_day = pd.Timestamp(daily["date"].min()).date().replace(day=1)
     monthly_table = daily_table.replace("_daily", "_monthly")
     groups = (["region"] if daily_table.endswith("_region_daily") else
+              ["river"] if daily_table == "inflow_relevant_daily" else
               ["reservoir"] if daily_table == "volume_relevant_daily" else
               ["technology"] if daily_table == "generation_technology_daily" else
               ["resource_code"] if daily_table == "generation_relevant_daily" else [])

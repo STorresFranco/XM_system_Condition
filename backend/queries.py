@@ -9,6 +9,7 @@ DATASETS = {
     "demand": None,
     "inflow_system": None,
     "inflow_region": "region",
+    "inflow_relevant": "river",
     "volume_system": None,
     "volume_relevant": "reservoir",
     "volume_region": "region",

@@ -52,7 +52,9 @@ Example: `/api/v1/data?start=2026-11-01&dataset=demand&dataset=spot`
 }
 ```
 
-Datasets: `demand`, `inflow_system`, `inflow_region`, `volume_system`, `volume_relevant`, `volume_region`, `spot`, `generation_technology`, `generation_relevant`.
+Datasets: `demand`, `inflow_system`, `inflow_region`, `inflow_relevant`, `volume_system`, `volume_relevant`, `volume_region`, `spot`, `generation_technology`, `generation_relevant`.
+
+`inflow_relevant` has eight rivers plus `TOTAL GUAVIO`, the sum of `GUAVIO`, `DESV. BATATAS` and `DESV. CHIVOR`. The three parts are also listed, so do not add up all the rivers. Rivers that XM omits because they had no inflow are stored as 0.
 
 Monthly records are dated on the 1st. `is_complete: false` marks a partial month: do not present it as a full one.
 
