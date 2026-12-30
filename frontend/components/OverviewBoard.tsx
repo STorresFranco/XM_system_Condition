@@ -31,7 +31,7 @@ const SUMMARY = [
   { key: "gen:thermal", label: "Generación térmica (GWh/día)" },
 ];
 
-function Overview({ store, range, resolution, buckets }: BoardData) {
+function Overview({ store, range, resolution, inflowUnit, buckets }: BoardData) {
   const energy = resolution === "daily" ? "GWh/día" : "GWh/mes";
   const chart = { buckets, resolution };
   return (
@@ -48,7 +48,7 @@ function Overview({ store, range, resolution, buckets }: BoardData) {
       <div className="pair pair-tall">
         <SeriesChart {...chart} title="Demanda del sistema" unit={energy} axisLabel={energy} showProvisional
           series={[{ key: "demand", label: `Demanda (${energy})`, color: COLORS.demand }]} />
-        <SystemInflowChart {...chart} />
+        <SystemInflowChart {...chart} inflowUnit={inflowUnit} />
       </div>
       <div className="pair">
         <SeriesChart {...chart} title="Volumen útil del sistema" unit="%" axisLabel="%"

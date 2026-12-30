@@ -10,7 +10,7 @@ import { BoardFrame, type BoardData } from "./BoardFrame";
 import { Segmented } from "./Segmented";
 import { SeriesChart, type Series } from "./SeriesChart";
 import { SummaryTable, type SummaryRow } from "./SummaryTable";
-import { SystemInflowChart } from "./SystemInflowChart";
+import { inflowScale, SystemInflowChart } from "./SystemInflowChart";
 
 type Scope = "system" | "region" | "relevant";
 type VolumeMode = "volTotal" | "volPartial";
@@ -96,10 +96,11 @@ function ReservoirSummary({ buckets, resolution, mode }: { buckets: Bucket[]; re
   );
 }
 
-function Hydrology({ store, range, resolution, buckets }: BoardData) {
+function Hydrology({ store, range, resolution, inflowUnit, buckets }: BoardData) {
   const [mode, setMode] = useState<VolumeMode>("volTotal");
-  const energy = resolution === "daily" ? "GWh/día" : "GWh/mes";
+  const isPercent = inflowUnit === "percent";
   const chart = { buckets, resolution };
+  const inflow = { ...chart, ...inflowScale(inflowUnit, resolution) };
   const summary = { buckets: summaryBuckets(store, resolution, range.end), resolution };
   return (
     <>
@@ -107,9 +108,9 @@ function Hydrology({ store, range, resolution, buckets }: BoardData) {
       <div className="hydro">
         <div className="hydro-column">
           <h2 className="section-bar">Aportes hídricos</h2>
-          <SystemInflowChart {...chart} />
-          <SeriesChart {...chart} title="Aportes regionales" unit="%" axisLabel="% media histórica" guide={100} series={lines("regionPct", REGIONS)} />
-          <SeriesChart {...chart} title="Ríos relevantes" unit={energy} axisLabel={energy} series={lines("river", RIVERS)} />
+          <SystemInflowChart {...chart} inflowUnit={inflowUnit} />
+          <SeriesChart {...inflow} title="Aportes regionales" series={lines(isPercent ? "regionPct" : "regionIn", REGIONS)} />
+          <SeriesChart {...inflow} title="Ríos relevantes" series={lines(isPercent ? "riverPct" : "river", RIVERS)} />
           <InflowSummary {...summary} />
         </div>
         <div className="hydro-column">

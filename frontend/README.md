@@ -44,5 +44,6 @@ Never prefix them with `NEXT_PUBLIC_`, and never put the key in an online editor
 
 - XM first publishes the newest demand far too low. Days below 70 % of that day's generation are **provisional**: drawn dashed, and left out of the KPI and the 7-day average.
 - KPIs compare the latest daily value with the mean of the ten calendar days before it, also in monthly view.
+- The `GWh | %MH` filter changes the unit of every inflow chart (`aportes=mh` in the URL). KPIs and tables do not change.
 - Whole months use the stored monthly value; months cut by the selected dates are recalculated from their days and marked as partial.
 - `TOTAL GUAVIO` is shown instead of its three parts, so nothing is counted twice.

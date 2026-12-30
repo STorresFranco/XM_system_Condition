@@ -2,14 +2,14 @@
 
 import type { ReactNode } from "react";
 import { buildBuckets, type Bucket, type Store } from "@/lib/analytics";
-import type { Resolution } from "@/lib/types";
+import type { InflowUnit, Resolution } from "@/lib/types";
 import { useDashboard, type Range } from "./DashboardProvider";
 
-export type BoardData = { store: Store; range: Range; resolution: Resolution; buckets: Bucket[] };
+export type BoardData = { store: Store; range: Range; resolution: Resolution; inflowUnit: InflowUnit; buckets: Bucket[] };
 
 /** Shared loading, error and empty states; the board renders only with real data. */
 export function BoardFrame({ children }: { children: (data: BoardData) => ReactNode }) {
-  const { store, range, resolution, isLoading, error, retry } = useDashboard();
+  const { store, range, resolution, inflowUnit, isLoading, error, retry } = useDashboard();
   const failure = error && (
     <div className="message" role="alert">
       <p>{error}</p>
@@ -28,7 +28,7 @@ export function BoardFrame({ children }: { children: (data: BoardData) => ReactN
     <>
       {failure}
       <div className="board" aria-busy={isLoading}>
-        {children({ store, range, resolution, buckets: buildBuckets(store, resolution, range.start, range.end) })}
+        {children({ store, range, resolution, inflowUnit, buckets: buildBuckets(store, resolution, range.start, range.end) })}
       </div>
     </>
   );

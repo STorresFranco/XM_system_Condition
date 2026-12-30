@@ -1,4 +1,6 @@
 export type Resolution = "daily" | "monthly";
+/** How inflow charts are drawn: GWh, or percent of the historical mean. */
+export type InflowUnit = "energy" | "percent";
 
 type Dated = { date: string };
 type Num = number | null;

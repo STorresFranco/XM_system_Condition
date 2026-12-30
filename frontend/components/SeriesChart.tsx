@@ -37,6 +37,8 @@ type Props = {
 type Point = { bucket: Bucket } & Record<string, unknown>;
 
 const PROVISIONAL = "provisional";
+/** "river:BATA" and "riverPct:BATA" are the same line, so it stays hidden when the unit changes. */
+const lineId = (key: string) => key.split(":")[1] ?? key;
 const value = (bucket: Bucket | undefined, key: string) => bucket?.values[key] ?? null;
 
 function bandOf(bucket: Bucket, [low, high]: [string, string]): [number, number] | null {
@@ -112,7 +114,7 @@ function ChartTooltip({ active, payload, series, unit, resolution }: {
 
 export function SeriesChart({ title, buckets, resolution, series, unit, axisLabel, action, guide, axis, showProvisional = false }: Props) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
-  const visible = series.filter((item) => !hidden.has(item.key));
+  const visible = series.filter((item) => !hidden.has(lineId(item.key)));
   const splitProvisional = showProvisional && resolution === "daily" && buckets.some((bucket) => bucket.provisionalDays > 0);
   const points = toPoints(buckets, visible, splitProvisional);
   const hasData = buckets.some((bucket) => series.some((item) => value(bucket, item.key) !== null));
@@ -121,10 +123,10 @@ export function SeriesChart({ title, buckets, resolution, series, unit, axisLabe
   // A line needs two points; with few of them, show each one.
   const dots = buckets.length <= 12;
 
-  function toggle(key: string) {
+  function toggle(id: string) {
     setHidden((current) => {
       const next = new Set(current);
-      if (!next.delete(key)) next.add(key);
+      if (!next.delete(id)) next.add(id);
       return next;
     });
   }
@@ -146,7 +148,7 @@ export function SeriesChart({ title, buckets, resolution, series, unit, axisLabe
                 <YAxis tickFormatter={formatTick} stroke="var(--axis-line)" tick={{ fill: "var(--text-secondary)", fontSize: 11 }} tickLine={false}
                   width={62} domain={axis?.domain ?? (isStacked ? [0, "auto"] : ["auto", "auto"])} ticks={axis?.ticks} interval={axis ? 0 : undefined}
                   label={{ value: axisLabel, angle: -90, position: "insideLeft", fill: "var(--text-secondary)", fontSize: 11, style: { textAnchor: "middle" } }} />
-                {guide !== undefined && <ReferenceLine y={guide} stroke="var(--historical)" strokeOpacity={0.6} strokeDasharray="2 4" />}
+                {guide !== undefined && <ReferenceLine y={guide} ifOverflow="extendDomain" stroke="var(--historical)" strokeOpacity={0.6} strokeDasharray="2 4" />}
                 <Tooltip content={<ChartTooltip series={visible} unit={unit} resolution={resolution} />} isAnimationActive={false}
                   cursor={{ stroke: "var(--text-muted)", strokeWidth: 1 }} wrapperStyle={{ zIndex: 5 }} />
                 {visible.map((item) => item.shape === "stack" || item.shape === "band" ? (
@@ -168,7 +170,7 @@ export function SeriesChart({ title, buckets, resolution, series, unit, axisLabe
       </div>
       <div className="legend">
         {series.map((item) => (
-          <button key={item.key} type="button" aria-pressed={!hidden.has(item.key)} title="Mostrar u ocultar" onClick={() => toggle(item.key)}>
+          <button key={item.key} type="button" aria-pressed={!hidden.has(lineId(item.key))} title="Mostrar u ocultar" onClick={() => toggle(lineId(item.key))}>
             <i className={item.shape === "stack" || item.shape === "band" ? "swatch" : item.dashed ? "stroke dashed" : "stroke"}
               style={{ color: item.color, opacity: item.shape === "band" ? 0.45 : undefined }} />
             {item.label}

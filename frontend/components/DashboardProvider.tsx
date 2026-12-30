@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
 import { buildStore, defaultRange, type Store } from "@/lib/analytics";
 import { addDays, addMonths, daysBetween, isIsoDate, monthOf, todayInBogota } from "@/lib/dates";
-import type { DashboardPayload, Resolution } from "@/lib/types";
+import type { DashboardPayload, InflowUnit, Resolution } from "@/lib/types";
 
 export type Range = { start: string; end: string };
 export const MAX_RANGE_DAYS = 731;
@@ -14,6 +14,8 @@ type Loaded = { from: string; store: Store; updatedAt: string | null };
 type Dashboard = {
   resolution: Resolution;
   setResolution: (resolution: Resolution) => void;
+  inflowUnit: InflowUnit;
+  setInflowUnit: (unit: InflowUnit) => void;
   /** Null until the first data arrives. */
   range: Range | null;
   /** Null goes back to the default dates. */
@@ -54,6 +56,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const params = useSearchParams();
   const pathname = usePathname();
   const [resolution, setResolution] = useState<Resolution>(() => (params.get("vista") === "mensual" ? "monthly" : "daily"));
+  const [inflowUnit, setInflowUnit] = useState<InflowUnit>(() => (params.get("aportes") === "mh" ? "percent" : "energy"));
   const [custom, setRange] = useState<Range | null>(() => rangeFromUrl(params));
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failure, setFailure] = useState<{ from: string; message: string } | null>(null);
@@ -90,9 +93,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       query.set("hasta", custom.end);
     }
     if (resolution === "monthly") query.set("vista", "mensual");
+    if (inflowUnit === "percent") query.set("aportes", "mh");
     const search = query.size > 0 ? `?${query}` : "";
     if (window.location.search !== search) window.history.replaceState(null, "", `${pathname}${search}`);
-  }, [custom, resolution, pathname]);
+  }, [custom, resolution, inflowUnit, pathname]);
 
   const store = loaded?.store ?? null;
   const range = useMemo(() => custom ?? (store && defaultRange(store, resolution)), [custom, store, resolution]);
@@ -100,7 +104,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   return (
     <DashboardContext value={{
-      resolution, setResolution, range, setRange, isCustomRange: custom !== null, store,
+      resolution, setResolution, inflowUnit, setInflowUnit, range, setRange, isCustomRange: custom !== null, store,
       updatedAt: loaded?.updatedAt ?? null, isLoading: !isLoaded && !error, error,
       retry: () => {
         setFailure(null);

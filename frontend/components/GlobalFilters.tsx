@@ -7,6 +7,7 @@ import { MAX_RANGE_DAYS, useDashboard, type Range } from "./DashboardProvider";
 import { Segmented } from "./Segmented";
 
 const RESOLUTIONS = [{ value: "daily", label: "Diario" }, { value: "monthly", label: "Mensual" }] as const;
+const INFLOW_UNITS = [{ value: "energy", label: "GWh" }, { value: "percent", label: "%MH" }] as const;
 
 function problem({ start, end }: Range, earliest: string, latest: string): string | null {
   if (!isIsoDate(start) || !isIsoDate(end)) return "Escribe una fecha válida.";
@@ -34,7 +35,7 @@ function DateField({ label, value, min, max, invalid, disabled, onChange }: {
 }
 
 export function GlobalFilters() {
-  const { range, setRange, isCustomRange, resolution, setResolution, store } = useDashboard();
+  const { range, setRange, isCustomRange, resolution, setResolution, inflowUnit, setInflowUnit, store } = useDashboard();
   // Only an invalid edit is kept here; a valid one is applied at once.
   const [draft, setDraft] = useState<Range | null>(null);
   const shown = draft ?? range;
@@ -62,6 +63,10 @@ export function GlobalFilters() {
         onChange={(end) => edit({ end })} />
       <span className="divider" aria-hidden />
       <Segmented label="Resolución" options={RESOLUTIONS} value={resolution} onChange={setResolution} />
+      <div className="filter-group" title="%MH: porcentaje de la media histórica">
+        <span aria-hidden>Aportes</span>
+        <Segmented label="Unidad de los aportes" options={INFLOW_UNITS} value={inflowUnit} onChange={setInflowUnit} />
+      </div>
       {(isCustomRange || draft) && (
         <button type="button" className="text-button" onClick={() => { setDraft(null); setRange(null); }}>Restablecer fechas</button>
       )}
