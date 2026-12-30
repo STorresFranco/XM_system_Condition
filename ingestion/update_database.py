@@ -332,6 +332,22 @@ def upsert_rows(conn, table, frame):
     return inserted, updated, changed_dates, inserted_dates, revised_dates
 
 
+def delete_stale_unknown(conn, table, frame, dates):
+    """Delete UNKNOWN rows on recalculated dates that no longer have any.
+
+    Once XM catalogues a plant, its generation moves to the right technology.
+    Keeping the old UNKNOWN row would count that generation twice.
+    """
+    unknown = frame.loc[frame["technology"].eq("UNKNOWN"), "date"]
+    stale = sorted(set(dates) - set(pd.to_datetime(unknown).dt.date))
+    if not stale:
+        return []
+    with conn.cursor() as cur:
+        cur.execute(sql.SQL("DELETE FROM {} WHERE technology = 'UNKNOWN' AND date = ANY(%s) RETURNING date").format(
+            sql.Identifier(table)), (stale,))
+        return [row[0] for row in cur.fetchall()]
+
+
 def ensure_log_table(conn):
     with conn.cursor() as cur:
         cur.execute("""CREATE TABLE IF NOT EXISTS table_update_log (
@@ -419,6 +435,11 @@ def update_one(conn, client, table, cats, last_day, overlap_days, delay, attempt
         progress("  Upserting daily rows into PostgreSQL...")
         with conn.transaction():
             ins, upd, changed, added_dates, revised_dates = upsert_rows(conn, table, daily)
+            removed = []
+            if table == "generation_technology_daily":
+                removed = delete_stale_unknown(conn, table, daily, set(daily_dates))
+                changed += removed
+                revised_dates += removed
             progress(f"  Daily upsert : {ins:,} new, {upd:,} revised, "
                      f"{len(daily) - ins - upd:,} unchanged")
             record["rows_inserted"] = ins
@@ -436,12 +457,16 @@ def update_one(conn, client, table, cats, last_day, overlap_days, delay, attempt
                 monthly_ins, monthly_upd, *_ = upsert_rows(
                     conn, table.replace("_daily", "_monthly"), monthly
                 )
+                if table == "generation_technology_daily":
+                    delete_stale_unknown(conn, "generation_technology_monthly", monthly, affected)
                 progress(f"  Monthly upsert: {monthly_ins:,} new, {monthly_upd:,} revised")
             else:
                 progress("  Monthly recalculation unnecessary: daily data unchanged")
         record["status"] = "SUCCESS" if changed else "NO_CHANGES"
         record["message"] = (f"Daily + monthly synchronized through {end}" if changed
                              else "No new or revised rows; nothing to write")
+        if removed:
+            record["message"] += f"; removed {len(removed)} stale UNKNOWN row(s)"
     except Exception as exc:
         conn.rollback()
         record["status"] = "FAILED"

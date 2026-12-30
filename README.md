@@ -17,7 +17,7 @@ python -m venv .venv
 Copy-Item .env.example .env   # then fill in DATABASE_URL
 ```
 
-Run the two test files separately: `pydataxm` patches asyncio (via `nest_asyncio`), which breaks FastAPI in the same process. For the same reason, never import ingestion code from the API.
+Run the test files separately: `pydataxm` patches asyncio (via `nest_asyncio`), which breaks FastAPI in the same process. For the same reason, never import ingestion code from the API.
 
 `backend/requirements.txt` holds only what the API needs; `ingestion/requirements.txt` only what the scripts need.
 
@@ -28,6 +28,7 @@ Run the two test files separately: `pydataxm` patches asyncio (via `nest_asyncio
 .\.venv\Scripts\python.exe ingestion\update_database.py      # Update data
 .\.venv\Scripts\python.exe tests\test_api.py               # API tests
 .\.venv\Scripts\python.exe tests\test_backfill_offline.py  # Ingestion tests
+.\.venv\Scripts\python.exe tests\test_update_offline.py    # Updater tests
 ```
 
 ## API

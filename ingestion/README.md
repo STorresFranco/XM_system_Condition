@@ -19,7 +19,7 @@ python ingestion\update_database.py
 Needs `DATABASE_URL` (environment variable or `.env` in the repo root) and tables that already contain data. For each daily table it:
 
 1. Requests from 7 days before the latest stored date up to today (`--overlap-days`).
-2. Inserts new rows and updates revised ones. It never deletes rows.
+2. Inserts new rows and updates revised ones. The only rows it deletes are `UNKNOWN` generation rows that XM's catalogue has since resolved, so nothing is counted twice.
 3. Recalculates the affected months from the full daily data, in the same transaction.
 4. Logs the result to `table_update_log` and `logs/table_updates.csv`.
 
