@@ -16,7 +16,7 @@ export function DashboardHeader() {
   const { updatedAt, isLoading } = useDashboard();
   return (
     <header className="header">
-      <span className="brand"><Zap aria-hidden size={25} fill="currentColor" /> Sistema Eléctrico</span>
+      <span className="brand"><Zap aria-hidden size={25} fill="currentColor" /> Sistema Energético Colombiano</span>
       <nav aria-label="Tableros">
         {TABS.map((tab) => (
           <Link key={tab.href} href={tab.href} aria-current={pathname === tab.href ? "page" : undefined}>{tab.label}</Link>
