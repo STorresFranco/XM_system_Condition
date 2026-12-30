@@ -16,7 +16,7 @@ type Scope = "system" | "region" | "relevant";
 type VolumeMode = "volTotal" | "volPartial";
 
 const SCOPES = [{ value: "system", label: "Sistema" }, { value: "region", label: "Regional" }, { value: "relevant", label: "Relevantes" }] as const;
-const VOLUME_MODES = [{ value: "volTotal", label: "Total XM" }, { value: "volPartial", label: "Parcial" }] as const;
+const VOLUME_MODES = [{ value: "volTotal", label: "Reserva Total" }, { value: "volPartial", label: "Reserva Parcial" }] as const;
 
 const lines = (prefix: string, entities: { id: string; label: string; color: string }[]): Series[] =>
   entities.map(({ id, label, color }) => ({ key: `${prefix}:${id}`, label, color }));
