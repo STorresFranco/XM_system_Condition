@@ -28,6 +28,8 @@ type Props = {
   action?: ReactNode;
   /** Value of a thin guide line, e.g. 100 % of the historical mean. */
   guide?: number;
+  /** Fixed vertical axis; without it the axis follows the data. */
+  axis?: { domain: [number, number]; ticks: number[] };
   /** Draw days with provisional demand apart from the final ones. */
   showProvisional?: boolean;
 };
@@ -108,7 +110,7 @@ function ChartTooltip({ active, payload, series, unit, resolution }: {
   );
 }
 
-export function SeriesChart({ title, buckets, resolution, series, unit, axisLabel, action, guide, showProvisional = false }: Props) {
+export function SeriesChart({ title, buckets, resolution, series, unit, axisLabel, action, guide, axis, showProvisional = false }: Props) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const visible = series.filter((item) => !hidden.has(item.key));
   const splitProvisional = showProvisional && resolution === "daily" && buckets.some((bucket) => bucket.provisionalDays > 0);
@@ -142,7 +144,7 @@ export function SeriesChart({ title, buckets, resolution, series, unit, axisLabe
                 <XAxis dataKey="date" tickFormatter={formatDate} stroke="var(--axis-line)" tick={{ fill: "var(--text-secondary)", fontSize: 11 }}
                   tickLine={false} minTickGap={18} interval="equidistantPreserveStart" height={22} padding={{ left: dots ? 14 : 0, right: dots ? 14 : 0 }} />
                 <YAxis tickFormatter={formatTick} stroke="var(--axis-line)" tick={{ fill: "var(--text-secondary)", fontSize: 11 }} tickLine={false}
-                  width={62} domain={isStacked ? [0, "auto"] : ["auto", "auto"]}
+                  width={62} domain={axis?.domain ?? (isStacked ? [0, "auto"] : ["auto", "auto"])} ticks={axis?.ticks} interval={axis ? 0 : undefined}
                   label={{ value: axisLabel, angle: -90, position: "insideLeft", fill: "var(--text-secondary)", fontSize: 11, style: { textAnchor: "middle" } }} />
                 {guide !== undefined && <ReferenceLine y={guide} stroke="var(--historical)" strokeOpacity={0.6} strokeDasharray="2 4" />}
                 <Tooltip content={<ChartTooltip series={visible} unit={unit} resolution={resolution} />} isAnimationActive={false}

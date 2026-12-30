@@ -18,6 +18,9 @@ type VolumeMode = "volTotal" | "volPartial";
 const SCOPES = [{ value: "system", label: "Sistema" }, { value: "region", label: "Regional" }, { value: "relevant", label: "Relevantes" }] as const;
 const VOLUME_MODES = [{ value: "volTotal", label: "Reserva Total" }, { value: "volPartial", label: "Reserva Parcial" }] as const;
 
+/** Up to 105 % so a full reservoir does not touch the top edge. */
+const SYSTEM_VOLUME_AXIS: { domain: [number, number]; ticks: number[] } = { domain: [0, 105], ticks: [0, 25, 50, 75, 100] };
+
 const lines = (prefix: string, entities: { id: string; label: string; color: string }[]): Series[] =>
   entities.map(({ id, label, color }) => ({ key: `${prefix}:${id}`, label, color }));
 
@@ -111,7 +114,7 @@ function Hydrology({ store, range, resolution, buckets }: BoardData) {
         </div>
         <div className="hydro-column">
           <h2 className="section-bar">Volumen de embalses</h2>
-          <SeriesChart {...chart} key={mode} title="Volumen útil del sistema" unit="%" axisLabel="Volumen útil (%)"
+          <SeriesChart {...chart} key={mode} title="Volumen útil del sistema" unit="%" axisLabel="Volumen útil (%)" axis={SYSTEM_VOLUME_AXIS}
             action={<Segmented label="Cálculo del volumen" options={VOLUME_MODES} value={mode} onChange={setMode} />}
             series={[{ key: mode, label: mode === "volTotal" ? "Volumen útil del sistema (%)" : "Volumen útil parcial (%)", color: COLORS.reservoir }]} />
           <SeriesChart {...chart} title="Volumen regional" unit="%" axisLabel="Volumen útil (%)" series={lines("regionVol", REGIONS)} />
