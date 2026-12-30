@@ -17,3 +17,9 @@ __pycache__/
 
 # Stray local folder literally named "*." (pending deletion)
 /\*./
+
+# Frontend
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo

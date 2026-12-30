@@ -1,12 +1,13 @@
 # XM System Condition
 
-Indicators for Colombia's electricity market: XM API → Python ingestion → PostgreSQL → FastAPI → dashboard (planned).
+Indicators for Colombia's electricity market: XM API → Python ingestion → PostgreSQL → FastAPI → Next.js dashboard.
 
 ```text
 backend/            FastAPI app: main.py (entrypoint), database.py, queries.py
 ingestion/          XM backfill and incremental updater (see ingestion/README.md)
 database/schema.sql PostgreSQL tables
 tests/              Offline tests (no XM or database needed)
+frontend/           Next.js dashboard (see frontend/README.md)
 ```
 
 ## Setup (PowerShell, from the repo root)
