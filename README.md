@@ -1,62 +1,80 @@
-# XM System Condition
+# Condición del Sistema Energético Colombiano
 
-Indicators for Colombia's electricity market: XM API → Python ingestion → PostgreSQL → FastAPI → Next.js dashboard.
+En este dashboard reune algunas de las métricas claves del sistema energético colombiano en un sólo lugar. A partir de los datos públicos tomados de la API de XM, se presenta un resumen de variables sistémicas como aportes, precio spot, demanda, junto con algunas métricas más específicas como aportes y almacenamientos regionales, y de algunos embalses relevantes del sistema colombiano-
 
-```text
-backend/            FastAPI app: main.py (entrypoint), database.py, queries.py
-ingestion/          XM backfill and incremental updater (see ingestion/README.md)
-database/schema.sql PostgreSQL tables
-tests/              Offline tests (no XM or database needed)
-frontend/           Next.js dashboard (see frontend/README.md)
+### [Ver el tablero → condicion-sistema-energetico.vercel.app](https://condicion-sistema-energetico.vercel.app/)
+
+## ¿Por qué este proyecto?
+
+Si bien la información del sistema energético colombiano presentada en este dashboard es pública, consultar la información de embalses, aportes, demanda y precio requiere consultar varias páginas y recursos. Par facilitar la lectura y análisis de datos, este dashboard centraliza en un único recurso la lectura diaria y mensual de estas variables.
+Espero que este recurso pueda ser especialmente útil durante el acutal fenómeno de El Niño, el cuál ha llevado discutiblemente al sistema energético colombiano a su mayor estrés en lo que respecta al planeamiento energético; aportes sostenidos por debajo de la media histórica, necesidad de generación térmica sostenida en niveles cercanos a la disponibilidad total, y precios de bolsa con volátiles, que además pueden llegar presentar promedios mensuales sostenidos por encima de escasez.
+
+Resumir toda esta información en un único recurso permite entender mejor la relación entre variables, y llevar su trazabilidad de manera más sencilla y eficiente.
+
+## ¿Qué se puede consultar?
+
+El dashboard se compone de dos tableros, y es posible navegar entre ellos sin ningún tipo de restricción.
+
+| Tablero | Contenido |
+|---|---|
+| [**Resumen del sistema**](https://condicion-sistema-energetico.vercel.app/) | Demanda, aportes, volumen útil, precio de bolsa y generación por tecnología. Incluye la variación frente al promedio de los 10 días anteriores. |
+| [**Aportes y embalses**](https://condicion-sistema-energetico.vercel.app/hydro) | Aportes hídricos y volumen útil del sistema, por región y para los ríos y embalses más relevantes. |
+
+Ambos tableros permiten elegir el período, alternar entre vista diaria y mensual, y ver los aportes en GWh o como porcentaje de la media histórica (%MH).
+
+## ¿Cómo funciona?
+
+```mermaid
+flowchart LR
+    XM[API de XM] --> GA[GitHub Actions<br/>actualización diaria]
+    GA --> DB[(Neon<br/>PostgreSQL)]
+    DB --> API[Vercel<br/>API en FastAPI]
+    API --> WEB[Vercel<br/>tablero en Next.js]
 ```
 
-## Setup (PowerShell, from the repo root)
+| Componente | Función |
+|---|---|
+| **API de XM** | Fuente de los datos, consultada en Python con `pydataxm`. |
+| **GitHub Actions** | Ejecuta la actualización todos los días, programada para las 6:00 a. m. (hora de Colombia). También vuelve a consultar los días recientes para incorporar las correcciones de XM. |
+| **Neon** | Base de datos PostgreSQL con los registros diarios y mensuales. |
+| **Vercel** | Aloja la API (FastAPI) y el tablero (Next.js, React y Recharts). |
+
+## Limitaciones
+
+- **Disponibilidad del servicio.** El proyecto funciona con los planes gratuitos de Vercel y Neon. Si se alcanzan sus límites de uso, el tablero podría quedar temporalmente fuera de servicio o dejar de actualizarse.
+- **Dependencia de la fuente.** Los datos provienen directamente de la API de XM. Su disponibilidad, puntualidad y exactitud dependen de esa fuente, por lo que los retrasos, interrupciones o inconsistencias en ella pueden reflejarse en el tablero.
+- **Datos preliminares.** XM publica algunas variables con varios días de rezago y puede corregirlas después. La demanda reciente que aún parece incompleta (al 1-ene-2027) se muestra con línea punteada y no se incluye en los indicadores.
+
+> **Aviso:** este es un proyecto personal e independiente, sin afiliación con XM o ninguna otra compañía. Su propósito es informativo y no reemplaza las publicaciones oficiales. Para decisiones operativas, comerciales o regulatorias, consulte directamente a [XM](https://www.xm.com.co/).
+
+## Stack Técnico
+
+```text
+ingestion/            Carga histórica y actualización diaria desde XM
+database/schema.sql   Tablas de PostgreSQL
+backend/              API en FastAPI
+frontend/             Tablero en Next.js
+tests/                Pruebas de la API y la ingestión, sin conexión a XM ni a la base de datos
+```
+
+Para preparar el entorno de Python (PowerShell, desde la raíz del repositorio):
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-Copy-Item .env.example .env   # then fill in DATABASE_URL
+Copy-Item .env.example .env   # luego, completar DATABASE_URL y API_KEY
 ```
 
-Run the test files separately: `pydataxm` patches asyncio (via `nest_asyncio`), which breaks FastAPI in the same process. For the same reason, never import ingestion code from the API.
-
-`backend/requirements.txt` holds only what the API needs; `ingestion/requirements.txt` only what the scripts need.
-
-## Run
+Las pruebas se ejecutan por separado:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn main:app --app-dir backend --reload  # API
-.\.venv\Scripts\python.exe ingestion\update_database.py      # Update data
-.\.venv\Scripts\python.exe tests\test_api.py               # API tests
-.\.venv\Scripts\python.exe tests\test_backfill_offline.py  # Ingestion tests
-.\.venv\Scripts\python.exe tests\test_update_offline.py    # Updater tests
+.\.venv\Scripts\python.exe tests\test_api.py
+.\.venv\Scripts\python.exe tests\test_backfill_offline.py
+.\.venv\Scripts\python.exe tests\test_update_offline.py
 ```
 
-## API
+La documentación de cada componente (en inglés) está en [`ingestion/`](ingestion/README.md), [`backend/`](backend/README.md) y [`frontend/`](frontend/README.md).
 
-Interactive docs: <http://127.0.0.1:8000/docs>
+## Contacto
 
-| Endpoint | Returns |
-|---|---|
-| `GET /api/v1/health` | The application is running |
-| `GET /api/v1/status` | Latest date and last updater result per dataset |
-| `GET /api/v1/data` | Daily and monthly records per dataset |
-
-`/data` accepts `start`, `end` (YYYY-MM-DD) and a repeatable `dataset`. By default it returns every dataset for the last 180 days.
-Example: `/api/v1/data?start=2026-11-01&dataset=demand&dataset=spot`
-
-```json
-{
-  "start": "2026-11-01", "end": "2026-12-29", "units": {},
-  "daily":   {"demand": [{"date": "2026-11-01", "demand_gwh": 0}], "spot": []},
-  "monthly": {"demand": [{"date": "2026-11-01", "demand_gwh": 0, "is_complete": true}], "spot": []}
-}
-```
-
-Datasets: `demand`, `inflow_system`, `inflow_region`, `inflow_relevant`, `volume_system`, `volume_relevant`, `volume_region`, `spot`, `generation_technology`, `generation_relevant`.
-
-`inflow_relevant` has eight rivers plus `TOTAL GUAVIO`, the sum of `GUAVIO`, `DESV. BATATAS` and `DESV. CHIVOR`. The three parts are also listed, so do not add up all the rivers. Rivers that XM omits because they had no inflow are stored as 0.
-
-Monthly records are dated on the 1st. `is_complete: false` marks a partial month: do not present it as a full one.
-
-`/status` and `/data` require the header `X-API-Key`, checked against the `API_KEY` environment variable. Without `API_KEY` set, they return 503. `/health` is open.
+Los comentarios, sugerencias y reportes de errores son bienvenidos en la sección de [Issues](https://github.com/STorresFranco/XM_system_Condition/issues).
